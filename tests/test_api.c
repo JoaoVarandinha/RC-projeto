@@ -42,6 +42,9 @@ typedef enum {
 static int checks = 0;
 static int failures = 0;
 
+//When set, exchange leaves this datagram waiting in the client socket before the request
+static const char* staleReply = NULL;
+
 static void check_int(const char* what, int got, int want){
     checks++;
     if (got != want){
@@ -154,6 +157,21 @@ static int exchange(command_kind kind, const char* reply, char* requestOut, size
     cInfo.dsport = port;
     connectUDP(&cInfo);
 
+    if (staleReply != NULL){
+        //The client socket only gets a port on its first send, so it is bound here to have one to aim at
+        struct sockaddr_in clientAddr;
+        memset(&clientAddr, 0, sizeof(clientAddr));
+        clientAddr.sin_family = AF_INET;
+        clientAddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t clientLen = sizeof(clientAddr);
+        bind(cInfo.sockfd, (struct sockaddr*) &clientAddr, clientLen);
+        getsockname(cInfo.sockfd, (struct sockaddr*) &clientAddr, &clientLen);
+
+        int staleSocket = socket(AF_INET, SOCK_DGRAM, 0);
+        sendto(staleSocket, staleReply, strlen(staleReply), 0, (struct sockaddr*) &clientAddr, clientLen);
+        close(staleSocket);
+    }
+
     int response = call_command(kind, cInfo);
 
     if (requestOut != NULL){
@@ -230,15 +248,24 @@ static void test_publish_replies(){
 //The spec requires a malformed reply to stop the interaction and inform the user
 static void test_malformed_replies(){
     printf("malformed replies\n");
-    check_int("wrong prefix", exchange(CMD_LOGIN, "RLO OK\n", NULL, 0), LOGIN_ERROR);
-    check_int("missing status", exchange(CMD_LOGIN, "RLI\n", NULL, 0), LOGIN_ERROR);
-    check_int("unknown status", exchange(CMD_LOGIN, "RLI XYZ\n", NULL, 0), LOGIN_ERROR);
-    check_int("status prefix only", exchange(CMD_LOGIN, "RLI O\n", NULL, 0), LOGIN_ERROR);
-    check_int("empty reply", exchange(CMD_LOGIN, "\n", NULL, 0), LOGIN_ERROR);
-    check_int("junk", exchange(CMD_LOGIN, "hello there\n", NULL, 0), LOGIN_ERROR);
+    check_int("wrong prefix", exchange(CMD_LOGIN, "RLO OK\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("missing status", exchange(CMD_LOGIN, "RLI\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("unknown status", exchange(CMD_LOGIN, "RLI XYZ\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("status prefix only", exchange(CMD_LOGIN, "RLI O\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("empty reply", exchange(CMD_LOGIN, "\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("junk", exchange(CMD_LOGIN, "hello there\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("ERR", exchange(CMD_LOGIN, "ERR\n", NULL, 0), PROTOCOL_ERROR);
     //A longer status starting with a valid one must not be accepted
-    check_int("OKAY not OK", exchange(CMD_LOGIN, "RLI OKAY\n", NULL, 0), LOGIN_ERROR);
-    check_int("NOKIA not NOK", exchange(CMD_PUBLISH, "RPB NOKIA\n", NULL, 0), PUBLISH_ERROR);
+    check_int("OKAY not OK", exchange(CMD_LOGIN, "RLI OKAY\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("NOKIA not NOK", exchange(CMD_PUBLISH, "RPB NOKIA\n", NULL, 0), UNEXPECTED_REPLY);
+}
+
+//A reply left over from an earlier request must not be taken as the reply to the next one
+static void test_stale_reply(){
+    printf("stale reply\n");
+    staleReply = "RLI NOK\n";
+    check_int("stale RLI NOK discarded", exchange(CMD_LOGIN, "RLI OK\n", NULL, 0), LOGIN_SUCCESS);
+    staleReply = NULL;
 }
 
 static void test_remove_file_replies(){
@@ -250,8 +277,8 @@ static void test_remove_file_replies(){
     //NLG and NOK share a first letter, so these two must not collapse into one
     check_int("RRM NLG", exchange(CMD_REMOVE_FILE, "RRM NLG\n", NULL, 0), REMOVE_FILE_NOT_SIGNED_IN);
     check_int("RRM NOK", exchange(CMD_REMOVE_FILE, "RRM NOK\n", NULL, 0), REMOVE_FILE_FAILED);
-    check_int("wrong prefix", exchange(CMD_REMOVE_FILE, "RPB OK\n", NULL, 0), REMOVE_FILE_ERROR);
-    check_int("NOKIA not NOK", exchange(CMD_REMOVE_FILE, "RRM NOKIA\n", NULL, 0), REMOVE_FILE_ERROR);
+    check_int("wrong prefix", exchange(CMD_REMOVE_FILE, "RPB OK\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("NOKIA not NOK", exchange(CMD_REMOVE_FILE, "RRM NOKIA\n", NULL, 0), UNEXPECTED_REPLY);
 }
 
 //Binds and listens on an ephemeral loopback TCP port for the versions tests
@@ -353,8 +380,9 @@ static void test_versions(){
     check_int("NOK frees the buffer", reply == NULL, 1);
 
     check_int("RVR ERR", exchange_tcp("RVR ERR\n", NULL, 0, &reply, 0), VERSIONS_ERROR);
-    check_int("wrong prefix", exchange_tcp("RPB OK\n", NULL, 0, &reply, 0), VERSIONS_ERROR);
-    check_int("missing status", exchange_tcp("RVR\n", NULL, 0, &reply, 0), VERSIONS_ERROR);
+    check_int("wrong prefix", exchange_tcp("RPB OK\n", NULL, 0, &reply, 0), UNEXPECTED_REPLY);
+    check_int("missing status", exchange_tcp("RVR\n", NULL, 0, &reply, 0), UNEXPECTED_REPLY);
+    check_int("ERR", exchange_tcp("ERR\n", NULL, 0, &reply, 0), PROTOCOL_ERROR);
 
     //A successful reply must come back whole, entries included
     const char* peers = "RVR OK 123456 1024 1080p 2026-09-23 AVL 654321 2048 480p 2026-09-22 NAV\n";
@@ -393,6 +421,7 @@ int main(){
     test_remove_file_replies();
     test_versions();
     test_malformed_replies();
+    test_stale_reply();
     test_timeout();
 
     printf("\n%d checks, %d failures\n", checks, failures);

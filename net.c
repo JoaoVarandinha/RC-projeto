@@ -13,7 +13,7 @@
 
 //DS address resolved once by connectUDP and used by every sendUDP
 static struct addrinfo *res;
-//Filled in with the sender of each datagram recvUDP receives
+//Filled in with the sender of each datagram requestUDP receives
 static struct sockaddr_in addr;
 
 int connectUDP(connection_info *cInfo){
@@ -55,7 +55,7 @@ void disconnectUDP(int fd){
     close(fd);
 }
 
-int sendUDP(int fd, const void* buf, size_t n){
+static int sendUDP(int fd, const void* buf, size_t n){
     ssize_t s = sendto(fd, buf, n, 0, res->ai_addr, res->ai_addrlen);
     if (s == -1){
         printf(SEND_UDP_ERROR_MESSAGE);
@@ -64,10 +64,17 @@ int sendUDP(int fd, const void* buf, size_t n){
     return s;
 }
 
-int recvUDP(int fd, void* buf, size_t n){
-    socklen_t addrlen = sizeof(struct sockaddr_in);
+//Resends on every try, since after a lost request or reply the DS only answers if asked again
+int requestUDP(int fd, const void* request, size_t requestLen, void* reply, size_t replyLen){
+    //Discards late replies to earlier requests so they are not taken as the reply to this one
+    char discard[1];
+    while (recvfrom(fd, discard, sizeof(discard), MSG_DONTWAIT, NULL, NULL) != -1);
+
     for (int i = RECV_UDP_TRIES; i > 0; i--){
-        ssize_t s = recvfrom(fd, buf, n, 0, (struct sockaddr*) &addr, &addrlen);
+        if (sendUDP(fd, request, requestLen) == SEND_UDP_ERROR) return SEND_UDP_ERROR;
+
+        socklen_t addrlen = sizeof(struct sockaddr_in);
+        ssize_t s = recvfrom(fd, reply, replyLen, 0, (struct sockaddr*) &addr, &addrlen);
         if (s == -1){
             if (errno == EAGAIN || errno == EWOULDBLOCK){
                 printf(DS_TIMEOUT_RETRY_MESSAGE);

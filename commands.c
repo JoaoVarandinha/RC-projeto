@@ -123,7 +123,7 @@ void publish(connection_info cInfo, char* filename, char* label){
     if (!is_valid_publish(session, filename, label)) return;
 
     struct stat st;
-    if (stat(filename, &st) != 0){
+    if (stat(filename, &st) != 0 || !S_ISREG(st.st_mode)){
         printf(FILE_NOT_FOUND_MESSAGE);
         return;
     }

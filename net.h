@@ -6,7 +6,7 @@
 
 //Seconds a receive waits before giving up
 #define RECV_TIMEOUT 5
-//How many receive timeouts recvUDP waits through before giving up on a reply
+//How many times requestUDP sends a request before giving up on a reply
 #define RECV_UDP_TRIES 3
 
 //Starting size of the buffer recvTCP grows as the reply arrives
@@ -14,7 +14,7 @@
 
 #define UDP_CONNECT_ERROR -1
 #define TCP_CONNECT_ERROR -1
-#define SEND_UDP_ERROR -1
+#define SEND_UDP_ERROR -3
 #define SEND_TCP_ERROR -1
 #define RECV_TIMEOUT_ERROR -1
 #define RECV_UDP_ERROR -2
@@ -24,7 +24,7 @@
 //need to act on the returned code, not print anything about it
 
 //Opens the UDP socket used for every DS request and resolves the DS address,
-//which sendUDP then sends to
+//which requestUDP then sends to
 int connectUDP(connection_info *cInfo);
 
 void disconnectUDP(int sockfd);
@@ -35,9 +35,7 @@ int connectTCP(connection_info cInfo);
 
 void disconnectTCP(int sockfd);
 
-int sendUDP(int sockfd, const void* buf, size_t n);
-
-int recvUDP(int sockfd, void* buf, size_t n);
+int requestUDP(int sockfd, const void* request, size_t requestLen, void* reply, size_t replyLen);
 
 //Writes all n bytes, looping because TCP may accept fewer than asked
 int sendTCP(int sockfd, const char* buf, size_t n);

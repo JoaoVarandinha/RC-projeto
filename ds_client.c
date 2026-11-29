@@ -8,14 +8,14 @@
 #include <string.h>
 
 int client_login(connection_info cInfo, user_info uInfo){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s %s\n", REQ_LOGIN, uInfo.UID, uInfo.password, cInfo.peerport);
+
     char buf[MAX_INSTRUCTION_LENGTH];
-    snprintf(buf, sizeof(buf), "%s %s %s %s\n", REQ_LOGIN, uInfo.UID, uInfo.password, cInfo.peerport);
-
-    if (sendUDP(cInfo.sockfd, buf, strlen(buf)) == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
-
     memset(buf, 0, sizeof(buf));
 
-    int received = recvUDP(cInfo.sockfd, buf, sizeof(buf));
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
     if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
     if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
 
@@ -26,7 +26,7 @@ int client_login(connection_info cInfo, user_info uInfo){
 
 
     char* status = strtok(NULL, " \n");
-    if (status == NULL) return LOGIN_ERROR;
+    if (status == NULL) return UNEXPECTED_REPLY;
 
     if (strcmp(status, "OK") == 0) return LOGIN_SUCCESS;
     if (strcmp(status, "NOK") == 0) return LOGIN_WRONG_PASSWORD;
@@ -36,14 +36,14 @@ int client_login(connection_info cInfo, user_info uInfo){
 }
 
 int client_logout(connection_info cInfo, user_info uInfo){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s\n", REQ_LOGOUT, uInfo.UID, uInfo.password);
+
     char buf[MAX_INSTRUCTION_LENGTH];
-    snprintf(buf, sizeof(buf), "%s %s %s\n", REQ_LOGOUT, uInfo.UID, uInfo.password);
-
-    if (sendUDP(cInfo.sockfd, buf, strlen(buf)) == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
-
     memset(buf, 0, sizeof(buf));
 
-    int received = recvUDP(cInfo.sockfd, buf, sizeof(buf));
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
     if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
     if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
 
@@ -53,7 +53,7 @@ int client_logout(connection_info cInfo, user_info uInfo){
     if (strcmp(token, ANS_LOGOUT)) return UNEXPECTED_REPLY;
 
     char* status = strtok(NULL, " \n");
-    if (status == NULL) return LOGOUT_ERROR;
+    if (status == NULL) return UNEXPECTED_REPLY;
 
     if (strcmp(status, "OK") == 0) return LOGOUT_SUCCESS;
     if (strcmp(status, "NLG") == 0) return LOGOUT_NOT_SIGNED_IN;
@@ -64,14 +64,14 @@ int client_logout(connection_info cInfo, user_info uInfo){
 }
 
 int client_unregister(connection_info cInfo, user_info uInfo){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s\n", REQ_UNREGISTER, uInfo.UID, uInfo.password);
+
     char buf[MAX_INSTRUCTION_LENGTH];
-    snprintf(buf, sizeof(buf), "%s %s %s\n", REQ_UNREGISTER, uInfo.UID, uInfo.password);
-
-    if (sendUDP(cInfo.sockfd, buf, strlen(buf)) == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
-
     memset(buf, 0, sizeof(buf));
 
-    int received = recvUDP(cInfo.sockfd, buf, sizeof(buf));
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
     if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
     if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
 
@@ -81,7 +81,7 @@ int client_unregister(connection_info cInfo, user_info uInfo){
     if (strcmp(token, ANS_UNREGISTER)) return UNEXPECTED_REPLY;
 
     char* status = strtok(NULL, " \n");
-    if (status == NULL) return UNREGISTER_ERROR;
+    if (status == NULL) return UNEXPECTED_REPLY;
 
     if (strcmp(status, "OK") == 0) return UNREGISTER_SUCCESS;
     if (strcmp(status, "NOK") == 0) return UNREGISTER_NOT_SIGNED_IN;
@@ -92,14 +92,14 @@ int client_unregister(connection_info cInfo, user_info uInfo){
 }
 
 int client_publish(connection_info cInfo, user_info uInfo, file_info fInfo){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s %s %zu %s\n", REQ_PUBLISH, uInfo.UID, uInfo.password, fInfo.filename, fInfo.filesize, fInfo.label);
+
     char buf[MAX_INSTRUCTION_LENGTH];
-    snprintf(buf, sizeof(buf), "%s %s %s %s %zu %s\n", REQ_PUBLISH, uInfo.UID, uInfo.password, fInfo.filename, fInfo.filesize, fInfo.label);
-
-    if (sendUDP(cInfo.sockfd, buf, strlen(buf)) == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
-
     memset(buf, 0, sizeof(buf));
 
-    int received = recvUDP(cInfo.sockfd, buf, sizeof(buf));
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
     if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
     if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
 
@@ -109,7 +109,7 @@ int client_publish(connection_info cInfo, user_info uInfo, file_info fInfo){
     if (strcmp(token, ANS_PUBLISH)) return UNEXPECTED_REPLY;
 
     char* status = strtok(NULL, " \n");
-    if (status == NULL) return PUBLISH_ERROR;
+    if (status == NULL) return UNEXPECTED_REPLY;
 
     if (strcmp(status, "OK") == 0) return PUBLISH_SUCCESS;
     if (strcmp(status, "NLG") == 0) return PUBLISH_NOT_SIGNED_IN;
@@ -121,14 +121,14 @@ int client_publish(connection_info cInfo, user_info uInfo, file_info fInfo){
 }
 
 int client_remove_file(connection_info cInfo, user_info uInfo, char* filename){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s %s\n", REQ_REMOVE_FILE, uInfo.UID, uInfo.password, filename);
+
     char buf[MAX_INSTRUCTION_LENGTH];
-    snprintf(buf, sizeof(buf), "%s %s %s %s\n", REQ_REMOVE_FILE, uInfo.UID, uInfo.password, filename);
-
-    if (sendUDP(cInfo.sockfd, buf, strlen(buf)) == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
-
     memset(buf, 0, sizeof(buf));
 
-    int received = recvUDP(cInfo.sockfd, buf, sizeof(buf));
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
     if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
     if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
 
@@ -138,7 +138,7 @@ int client_remove_file(connection_info cInfo, user_info uInfo, char* filename){
     if (strcmp(token, ANS_REMOVE_FILE)) return UNEXPECTED_REPLY;
 
     char* status = strtok(NULL, " \n");
-    if (status == NULL) return REMOVE_FILE_ERROR;
+    if (status == NULL) return UNEXPECTED_REPLY;
 
     if (strcmp(status, "OK") == 0) return REMOVE_FILE_SUCCESS;
     if (strcmp(status, "NLG") == 0) return REMOVE_FILE_NOT_SIGNED_IN;
@@ -177,14 +177,10 @@ int client_list_file(connection_info cInfo, char** reply){
     char* buf = malloc(MAX_LIST_FILE_REPLY_LENGTH);
     if (buf == NULL) return LIST_FILE_ERROR;
 
-    if (sendUDP(cInfo.sockfd, request, strlen(request)) == SEND_UDP_ERROR){
-        free(buf);
-        return REQUEST_NOT_SENT;
-    }
-
     memset(buf, 0, MAX_LIST_FILE_REPLY_LENGTH);
 
-    int received = recvUDP(cInfo.sockfd, buf, MAX_LIST_FILE_REPLY_LENGTH);
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, MAX_LIST_FILE_REPLY_LENGTH);
+    if (received == SEND_UDP_ERROR){free(buf); return REQUEST_NOT_SENT;}
     if (received == RECV_TIMEOUT_ERROR){free(buf); return DS_TIMEOUT;}
     if (received == RECV_UDP_ERROR){free(buf); return REPLY_NOT_RECEIVED;}
 
