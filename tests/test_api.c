@@ -36,11 +36,16 @@ typedef enum {
     CMD_LOGOUT,
     CMD_UNREGISTER,
     CMD_PUBLISH,
-    CMD_REMOVE_FILE
+    CMD_REMOVE_FILE,
+    CMD_WHERE
 } command_kind;
 
 static int checks = 0;
 static int failures = 0;
+
+//Filled in by client_where when a CMD_WHERE exchange succeeds
+static char whereIP[IP_BUFFER_SIZE];
+static char wherePort[PORT_BUFFER_SIZE];
 
 //When set, exchange leaves this datagram waiting in the client socket before the request
 static const char* staleReply = NULL;
@@ -104,6 +109,7 @@ static int call_command(command_kind kind, connection_info cInfo){
         case CMD_UNREGISTER: return client_unregister(cInfo, uInfo);
         case CMD_PUBLISH: return client_publish(cInfo, uInfo, fInfo);
         case CMD_REMOVE_FILE: return client_remove_file(cInfo, uInfo, TEST_FILENAME);
+        case CMD_WHERE: return client_where(cInfo, TEST_UID, TEST_FILENAME, whereIP, wherePort);
     }
     return 0;
 }
@@ -153,8 +159,8 @@ static int exchange(command_kind kind, const char* reply, char* requestOut, size
 
     connection_info cInfo;
     cInfo.peerport = TEST_PEERPORT;
-    cInfo.dsip = "127.0.0.1";
-    cInfo.dsport = port;
+    cInfo.ip = "127.0.0.1";
+    cInfo.port = port;
     connectUDP(&cInfo);
 
     if (staleReply != NULL){
@@ -206,6 +212,9 @@ static void test_request_format(){
 
     exchange(CMD_REMOVE_FILE, "RRM OK\n", request, sizeof(request));
     check_str("REM", request, "REM " TEST_UID " " TEST_PASSWORD " " TEST_FILENAME "\n");
+
+    exchange(CMD_WHERE, "RWH NOK\n", request, sizeof(request));
+    check_str("WHR", request, "WHR " TEST_FILENAME " " TEST_UID "\n");
 }
 
 static void test_login_replies(){
@@ -281,6 +290,24 @@ static void test_remove_file_replies(){
     check_int("NOKIA not NOK", exchange(CMD_REMOVE_FILE, "RRM NOKIA\n", NULL, 0), UNEXPECTED_REPLY);
 }
 
+static void test_where_replies(){
+    printf("client_where replies\n");
+    whereIP[0] = wherePort[0] = '\0';
+    check_int("RWH OK", exchange(CMD_WHERE, "RWH OK 193.136.138.142 58001\n", NULL, 0), WHERE_SUCCESS);
+    check_str("IP filled in", whereIP, "193.136.138.142");
+    check_str("port filled in", wherePort, "58001");
+
+    check_int("RWH NOK", exchange(CMD_WHERE, "RWH NOK\n", NULL, 0), WHERE_UNAVAILABLE);
+    check_int("RWH ERR", exchange(CMD_WHERE, "RWH ERR\n", NULL, 0), WHERE_ERROR);
+    check_int("ERR", exchange(CMD_WHERE, "ERR\n", NULL, 0), PROTOCOL_ERROR);
+    check_int("wrong prefix", exchange(CMD_WHERE, "RLI OK\n", NULL, 0), UNEXPECTED_REPLY);
+    //An OK must carry a usable address, or there is no peer to connect to
+    check_int("OK without address", exchange(CMD_WHERE, "RWH OK\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("OK without port", exchange(CMD_WHERE, "RWH OK 193.136.138.142\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("invalid IP", exchange(CMD_WHERE, "RWH OK 999.1.1.1 58001\n", NULL, 0), UNEXPECTED_REPLY);
+    check_int("invalid port", exchange(CMD_WHERE, "RWH OK 193.136.138.142 70000\n", NULL, 0), UNEXPECTED_REPLY);
+}
+
 //Binds and listens on an ephemeral loopback TCP port for the versions tests
 static int bind_mock_ds_tcp(char* portOut, size_t portOutLen){
     int sockfd = socket(AF_INET, SOCK_STREAM, 0);
@@ -350,8 +377,8 @@ static int exchange_tcp(const char* reply, char* requestOut, size_t requestOutLe
 
     connection_info cInfo;
     cInfo.peerport = TEST_PEERPORT;
-    cInfo.dsip = "127.0.0.1";
-    cInfo.dsport = port;
+    cInfo.ip = "127.0.0.1";
+    cInfo.port = port;
 
     int response = client_versions(cInfo, TEST_FILENAME, replyOut);
 
@@ -419,6 +446,7 @@ int main(){
     test_unregister_replies();
     test_publish_replies();
     test_remove_file_replies();
+    test_where_replies();
     test_versions();
     test_malformed_replies();
     test_stale_reply();

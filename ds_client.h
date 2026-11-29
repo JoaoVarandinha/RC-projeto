@@ -65,6 +65,15 @@
 #define VERSIONS_SUCCESS 0
 #define VERSIONS_NO_PEERS 1
 
+//WHERE CODES
+#define WHERE_ERROR -1
+#define WHERE_SUCCESS 0
+#define WHERE_UNAVAILABLE 1
+
+//Dotted IPv4 address of up to 15 characters and port of up to 5 digits, each plus the terminator
+#define IP_BUFFER_SIZE 16
+#define PORT_BUFFER_SIZE 6
+
 int client_login(connection_info cInfo, user_info uInfo);
 
 int client_logout(connection_info cInfo, user_info uInfo);
@@ -82,5 +91,9 @@ int client_list_file(connection_info cInfo, char** reply);
 //On VERSIONS_SUCCESS, *reply points to a heap buffer holding the whole RVR
 //reply, which the CALLER MUST free. On every other return *reply is NULL.
 int client_versions(connection_info cInfo, char* filename, char** reply);
+
+//On WHERE_SUCCESS, the peer's address is copied into IP and port, which must
+//hold IP_BUFFER_SIZE and PORT_BUFFER_SIZE bytes. On every other return they are untouched.
+int client_where(connection_info cInfo, char* UID, char* filename, char* IP, char* port);
 
 #endif

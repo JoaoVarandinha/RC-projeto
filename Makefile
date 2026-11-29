@@ -10,6 +10,10 @@ HEADERS = net.h ds_client.h protocol.h client_main.h commands.h messages.h parse
 
 TESTS = tests/test_api tests/test_validation
 
+# make run uses the program's built-in DS address unless DSIP or DSPORT are given,
+# e.g. make run PEERPORT=58001 DSIP=127.0.0.1 DSPORT=58999
+PEERPORT ?= 58000
+
 all: $(TARGET)
 
 $(TARGET): $(OBJECTS)
@@ -25,8 +29,8 @@ $(OBJDIR):
 	mkdir -p $(OBJDIR)
 
 # The test binaries link only the modules they exercise, not the whole program
-tests/test_api: tests/test_api.c ds_client.c net.c $(HEADERS)
-	$(CC) $(CFLAGS) -o $@ tests/test_api.c ds_client.c net.c
+tests/test_api: tests/test_api.c ds_client.c net.c validation.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ tests/test_api.c ds_client.c net.c validation.c
 
 tests/test_validation: tests/test_validation.c validation.c $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ tests/test_validation.c validation.c
@@ -35,7 +39,10 @@ test: $(TESTS)
 	./tests/test_api
 	./tests/test_validation
 
+run: $(TARGET)
+	./$(TARGET) -m $(PEERPORT) $(if $(DSIP),-n $(DSIP)) $(if $(DSPORT),-p $(DSPORT))
+
 clean:
 	rm -rf $(OBJDIR) $(TARGET) $(TESTS)
 
-.PHONY: all test clean
+.PHONY: all test run clean

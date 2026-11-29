@@ -38,4 +38,6 @@ bool is_valid_remove_file(user_info uInfo, char* filename);
 
 bool is_valid_versions(char* filename);
 
+bool is_valid_where(char* filename, char* UID);
+
 #endif

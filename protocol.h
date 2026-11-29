@@ -11,6 +11,7 @@
 #define REQ_REMOVE_FILE "REM"
 #define REQ_LIST_FILE "LST"
 #define REQ_VERSIONS "VRS"
+#define REQ_WHERE "WHR"
 
 //SERVER ANSWERS
 #define ANS_LOGIN "RLI"
@@ -21,6 +22,7 @@
 #define ANS_LIST_FILE "RLS"
 #define ANS_VERSIONS "RVR"
 #define ANS_ERROR "ERR"
+#define ANS_WHERE "RWH"
 
 //Availability field of an RVR entry
 #define AVAILABLE "AVL"

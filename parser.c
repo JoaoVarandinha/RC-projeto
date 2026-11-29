@@ -12,14 +12,14 @@ connection_info setup_client(int argc, char* argv[]){
 
     connection_info cInfo;
     cInfo.peerport = NULL;
-    cInfo.dsip = OUTSIDE_DSIP;
-    cInfo.dsport = DEFAULT_DSPORT;
+    cInfo.ip = OUTSIDE_DSIP;
+    cInfo.port = DEFAULT_DSPORT;
 
     while ((opt = getopt(argc, argv, "m:n:p:")) != -1){
         switch (opt){
             case 'm': cInfo.peerport = optarg; break;
-            case 'n': cInfo.dsip = optarg; break;
-            case 'p': cInfo.dsport = optarg; break;
+            case 'n': cInfo.ip = optarg; break;
+            case 'p': cInfo.port = optarg; break;
             default: break;
         }
     }
@@ -34,12 +34,12 @@ connection_info setup_client(int argc, char* argv[]){
         exit(-1);
     }
 
-    if (!is_valid_IP(cInfo.dsip)){
+    if (!is_valid_IP(cInfo.ip)){
         printf(INVALID_DSIP_MESSAGE);
         exit(-1);
     }
 
-    if (!is_valid_PORT(cInfo.dsport)){
+    if (!is_valid_PORT(cInfo.port)){
         printf(INVALID_DSPORT_MESSAGE);
         exit(-1);
     }

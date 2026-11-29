@@ -41,7 +41,7 @@ int connectUDP(connection_info *cInfo){
     hints.ai_family = AF_INET;      // IPv4
     hints.ai_socktype = SOCK_DGRAM; // UDP socket
 
-    int errcode = getaddrinfo(cInfo->dsip, cInfo->dsport, &hints, &res);
+    int errcode = getaddrinfo(cInfo->ip, cInfo->port, &hints, &res);
     if (errcode != 0){
         printf(UDP_CONNECT_ERROR_MESSAGE);
         close(fd);
@@ -98,7 +98,7 @@ int connectTCP(connection_info cInfo){
 
     //Kept local so the DS address connectUDP left in res is not overwritten
     struct addrinfo *tcpRes;
-    if (getaddrinfo(cInfo.dsip, cInfo.dsport, &hints, &tcpRes) != 0){
+    if (getaddrinfo(cInfo.ip, cInfo.port, &hints, &tcpRes) != 0){
         printf(TCP_CONNECT_ERROR_MESSAGE);
         return TCP_CONNECT_ERROR;
     }

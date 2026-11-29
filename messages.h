@@ -55,6 +55,11 @@
 #define VERSIONS_NO_PEERS_MESSAGE "No peer is available for this file.\n"
 #define VERSIONS_ERROR_MESSAGE "Error in the versions operation.\n"
 
+//WHERE MESSAGES
+#define WHERE_SUCCESS_MESSAGE "User %s shares %s at %s, port %s.\n"
+#define WHERE_UNAVAILABLE_MESSAGE "That user is not currently sharing this file.\n"
+#define WHERE_ERROR_MESSAGE "Error in the where operation.\n"
+
 //SETUP (CLI ARGUMENT) MESSAGES
 #define PEERPORT_MISSING_MESSAGE "Peerport is necessary.\n"
 #define INVALID_PEERPORT_MESSAGE "Invalid peerport.\n"

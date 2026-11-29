@@ -12,8 +12,8 @@
 
 struct {
     char* peerport;
-    char* dsip;
-    char* dsport;
+    char* ip;
+    char* port;
     int sockfd;
 } typedef connection_info;
 

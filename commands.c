@@ -53,6 +53,12 @@ int process_command(connection_info cInfo, char* command){
         versions(cInfo, filename);
     }
 
+    else if (strcmp(cmdToken, "where") == 0){
+        char* filename = strtok(NULL, " \n");
+        char* UID = strtok(NULL, " \n");
+        where(cInfo, filename, UID);
+    }
+
     else if (strcmp(cmdToken, "exit") == 0){
         if (isLoggedIn(session)) printf(ALREADY_SIGNED_IN_MESSAGE);
         else return EXIT_CODE;
@@ -240,4 +246,19 @@ void versions(connection_info cInfo, char* filename){
     }
     free(originalReply);
     return;
+}
+
+void where(connection_info cInfo, char* filename, char* UID){
+    if (!is_valid_where(filename, UID)) return;
+
+    char IP[IP_BUFFER_SIZE], port[PORT_BUFFER_SIZE];
+    int response = client_where(cInfo, UID, filename, IP, port);
+    switch(response){
+        case(PROTOCOL_ERROR):printf(DS_PROTOCOL_NOT_FOUND_MESSAGE); return;
+        case(UNEXPECTED_REPLY):printf(DS_UNEXPECTED_REPLY_MESSAGE); return;
+        case(WHERE_ERROR):printf(WHERE_ERROR_MESSAGE); return;
+        case(WHERE_SUCCESS):printf(WHERE_SUCCESS_MESSAGE, UID, filename, IP, port); return;
+        case(WHERE_UNAVAILABLE):printf(WHERE_UNAVAILABLE_MESSAGE); return;
+        default: return; //net.c already reported the network failures
+    }
 }

@@ -2,6 +2,7 @@
 #include "net.h"
 #include "protocol.h"
 #include "parser.h"
+#include "validation.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -242,4 +243,39 @@ int client_versions(connection_info cInfo, char* filename, char** reply){
 
     disconnectTCP(fd);
     return status;
+}
+
+int client_where(connection_info cInfo, char* UID, char* filename, char* IP, char* port){
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s %s\n", REQ_WHERE, filename, UID);
+
+    char buf[MAX_INSTRUCTION_LENGTH];
+    memset(buf, 0, sizeof(buf));
+
+    int received = requestUDP(cInfo.sockfd, request, strlen(request), buf, sizeof(buf) - 1);
+    if (received == SEND_UDP_ERROR) return REQUEST_NOT_SENT;
+    if (received == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
+    if (received == RECV_UDP_ERROR) return REPLY_NOT_RECEIVED;
+
+    char* token = strtok(buf, " \n");
+    if (token == NULL) return UNEXPECTED_REPLY;
+    if (strcmp(token, ANS_ERROR) == 0) return PROTOCOL_ERROR;
+    if (strcmp(token, ANS_WHERE)) return UNEXPECTED_REPLY;
+
+    char* status = strtok(NULL, " \n");
+    if (status == NULL) return UNEXPECTED_REPLY;
+    
+    if (strcmp(status, "OK") == 0){
+        char* replyIP = strtok(NULL, " \n");
+        char* replyPort = strtok(NULL, " \n");
+        if (!is_valid_IP(replyIP) || !is_valid_PORT(replyPort)) return UNEXPECTED_REPLY;
+
+        strcpy(IP, replyIP);
+        strcpy(port, replyPort);
+        return WHERE_SUCCESS;
+    }
+    if (strcmp(status, "NOK") == 0) return WHERE_UNAVAILABLE;
+    if (strcmp(status, ANS_ERROR) == 0) return WHERE_ERROR;
+    
+    return UNEXPECTED_REPLY;
 }
