@@ -3,10 +3,13 @@
 #include "protocol.h"
 #include "parser.h"
 #include "validation.h"
+#include "messages.h"
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
 
 int client_login(connection_info cInfo, user_info uInfo){
     char request[MAX_INSTRUCTION_LENGTH];
@@ -230,7 +233,7 @@ int client_versions(connection_info cInfo, char* filename, char** reply){
     }
     else {
         char* received = NULL;
-        int response = recvTCP(fd, &received);
+        int response = recvLineTCP(fd, &received);
 
         if (response == RECV_TIMEOUT_ERROR) status = DS_TIMEOUT;
         else if (response == RECV_TCP_ERROR) status = REPLY_NOT_RECEIVED;
@@ -278,4 +281,76 @@ int client_where(connection_info cInfo, char* UID, char* filename, char* IP, cha
     if (strcmp(status, ANS_ERROR) == 0) return WHERE_ERROR;
     
     return UNEXPECTED_REPLY;
+}
+
+//Maps what readHeaderTCP read to a GET code. Only GET_SUCCESS leaves file data to read.
+static int get_header_status(int fields, const char* code, const char* status, const char* fsize){
+    if (fields == RECV_TIMEOUT_ERROR) return DS_TIMEOUT;
+    if (fields == RECV_TCP_ERROR) return REPLY_NOT_RECEIVED;
+    if (fields == READ_HEADER_ERROR) return UNEXPECTED_REPLY;
+
+    if (strcmp(code, ANS_ERROR) == 0) return fields == 1 ? PROTOCOL_ERROR : UNEXPECTED_REPLY;
+    if (strcmp(code, ANS_GET)) return UNEXPECTED_REPLY;
+
+    if (fields == 2 && strcmp(status, "NOK") == 0) return GET_NOT_AVAILABLE;
+    if (fields == 2 && strcmp(status, ANS_ERROR) == 0) return GET_ERROR;
+    if (fields == 3 && strcmp(status, "OK") == 0 && is_valid_Fsize((char*) fsize)) return GET_SUCCESS;
+    return UNEXPECTED_REPLY;
+}
+
+//Writes to filename.part and renames it only once complete, so a failed transfer leaves no partial file
+static int receive_file(int fd, const char* filename, size_t fsize){
+    char tmpName[MAX_INSTRUCTION_LENGTH];
+    snprintf(tmpName, sizeof(tmpName), "%s%s", filename, PARTIAL_FILE_SUFFIX);
+
+    int out = open(tmpName, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (out == -1){
+        printf(FILE_WRITE_ERROR_MESSAGE);
+        return GET_FILE_ERROR;
+    }
+
+    int status = GET_SUCCESS;
+    int received = recvFileTCP(fd, out, fsize);
+    if (received == RECV_TIMEOUT_ERROR) status = DS_TIMEOUT;
+    else if (received == RECV_TCP_ERROR) status = REPLY_NOT_RECEIVED;
+    else if (received == FILE_WRITE_ERROR) status = GET_FILE_ERROR;
+
+    if (close(out) == -1 && status == GET_SUCCESS){
+        printf(FILE_WRITE_ERROR_MESSAGE);
+        status = GET_FILE_ERROR;
+    }
+    if (status == GET_SUCCESS && rename(tmpName, filename) == -1){
+        printf(FILE_WRITE_ERROR_MESSAGE);
+        status = GET_FILE_ERROR;
+    }
+    if (status != GET_SUCCESS) unlink(tmpName);
+    return status;
+}
+
+int client_get(connection_info peer, char* filename, size_t* fsize){
+    int fd = connectTCP(peer);
+    if (fd == TCP_CONNECT_ERROR) return REQUEST_NOT_SENT;
+
+    char request[MAX_INSTRUCTION_LENGTH];
+    snprintf(request, sizeof(request), "%s %s\n", REQ_GET, filename);
+
+    //Single exit from here on, so the socket is closed once
+    int status;
+    if (sendTCP(fd, request, strlen(request)) == SEND_TCP_ERROR){
+        status = REQUEST_NOT_SENT;
+    }
+    else {
+        char code[HEADER_CODE_LENGTH + 1], replyStatus[HEADER_STATUS_LENGTH + 1], replyFsize[HEADER_FSIZE_LENGTH + 1];
+        int fields = readHeaderTCP(fd, code, replyStatus, replyFsize);
+        status = get_header_status(fields, code, replyStatus, replyFsize);
+
+        if (status == GET_SUCCESS){
+            size_t size = atol(replyFsize);
+            status = receive_file(fd, filename, size);
+            if (status == GET_SUCCESS) *fsize = size;
+        }
+    }
+
+    disconnectTCP(fd);
+    return status;
 }

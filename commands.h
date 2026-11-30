@@ -26,4 +26,6 @@ void versions(connection_info cInfo, char* filename);
 
 void where(connection_info cInfo, char* filename, char* UID);
 
+void get(connection_info cInfo, char* filename);
+
 #endif

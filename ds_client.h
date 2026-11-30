@@ -70,6 +70,15 @@
 #define WHERE_SUCCESS 0
 #define WHERE_UNAVAILABLE 1
 
+//GET CODES
+#define GET_ERROR -1
+#define GET_SUCCESS 0
+#define GET_NOT_AVAILABLE 1
+#define GET_FILE_ERROR 2
+
+//Appended to the filename while a download is in progress
+#define PARTIAL_FILE_SUFFIX ".part"
+
 //Dotted IPv4 address of up to 15 characters and port of up to 5 digits, each plus the terminator
 #define IP_BUFFER_SIZE 16
 #define PORT_BUFFER_SIZE 6
@@ -92,8 +101,10 @@ int client_list_file(connection_info cInfo, char** reply);
 //reply, which the CALLER MUST free. On every other return *reply is NULL.
 int client_versions(connection_info cInfo, char* filename, char** reply);
 
-//On WHERE_SUCCESS, the peer's address is copied into IP and port, which must
-//hold IP_BUFFER_SIZE and PORT_BUFFER_SIZE bytes. On every other return they are untouched.
+//On WHERE_SUCCESS copies the peer's address into IP and port (IP_BUFFER_SIZE and PORT_BUFFER_SIZE bytes)
 int client_where(connection_info cInfo, char* UID, char* filename, char* IP, char* port);
+
+//Downloads filename from peer.ip:peer.port; on GET_SUCCESS *fsize is its size, otherwise no file changes
+int client_get(connection_info peer, char* filename, size_t* fsize);
 
 #endif

@@ -12,6 +12,7 @@
 #define REQ_LIST_FILE "LST"
 #define REQ_VERSIONS "VRS"
 #define REQ_WHERE "WHR"
+#define REQ_GET "GET"
 
 //SERVER ANSWERS
 #define ANS_LOGIN "RLI"
@@ -23,6 +24,7 @@
 #define ANS_VERSIONS "RVR"
 #define ANS_ERROR "ERR"
 #define ANS_WHERE "RWH"
+#define ANS_GET "RGT"
 
 //Availability field of an RVR entry
 #define AVAILABLE "AVL"

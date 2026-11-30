@@ -7,6 +7,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
+#include <limits.h>
 
 user_info session;
 
@@ -57,6 +59,11 @@ int process_command(connection_info cInfo, char* command){
         char* filename = strtok(NULL, " \n");
         char* UID = strtok(NULL, " \n");
         where(cInfo, filename, UID);
+    }
+
+    else if (strcmp(cmdToken, "get") == 0){
+        char* filename = strtok(NULL, " \n");
+        get(cInfo, filename);
     }
 
     else if (strcmp(cmdToken, "exit") == 0){
@@ -261,4 +268,78 @@ void where(connection_info cInfo, char* filename, char* UID){
         case(WHERE_UNAVAILABLE):printf(WHERE_UNAVAILABLE_MESSAGE); return;
         default: return; //net.c already reported the network failures
     }
+}
+
+//Locates UID with WHR and downloads filename from it, returning true when no other peer should be tried
+static bool get_from_peer(connection_info cInfo, char* filename, char* UID){
+    char IP[IP_BUFFER_SIZE], port[PORT_BUFFER_SIZE];
+    int response = client_where(cInfo, UID, filename, IP, port);
+    switch(response){
+        case(PROTOCOL_ERROR):printf(DS_PROTOCOL_NOT_FOUND_MESSAGE); return false;
+        case(UNEXPECTED_REPLY):printf(DS_UNEXPECTED_REPLY_MESSAGE); return false;
+        case(WHERE_ERROR):printf(WHERE_ERROR_MESSAGE); return false;
+        case(WHERE_SUCCESS): break;
+        case(WHERE_UNAVAILABLE):printf(GET_PEER_UNAVAILABLE_MESSAGE, UID); return false;
+        default: return false; //net.c already reported the network failures
+    }
+
+    printf(GET_REQUEST_MESSAGE, filename, UID, IP, port);
+    connection_info peer = cInfo;
+    peer.ip = IP;
+    peer.port = port;
+
+    size_t fsize;
+    response = client_get(peer, filename, &fsize);
+    switch(response){
+        case(PROTOCOL_ERROR):printf(GET_PEER_PROTOCOL_NOT_FOUND_MESSAGE, UID); return false;
+        case(UNEXPECTED_REPLY):printf(GET_PEER_UNEXPECTED_REPLY_MESSAGE, UID); return false;
+        case(GET_ERROR):printf(GET_ERROR_MESSAGE, UID); return false;
+        case(GET_SUCCESS): break;
+        case(GET_NOT_AVAILABLE):printf(GET_PEER_UNAVAILABLE_MESSAGE, UID); return false;
+        case(GET_FILE_ERROR): return true; //Already reported, and another peer would hit the same disk
+        default: return false; //net.c already reported the network failures
+    }
+
+    char cwd[PATH_MAX];
+    if (getcwd(cwd, sizeof(cwd)) == NULL) strcpy(cwd, ".");
+    printf(GET_SUCCESS_MESSAGE, filename, UID, fsize, cwd, filename);
+    return true;
+}
+
+void get(connection_info cInfo, char* filename){
+    if (!is_valid_get(filename)) return;
+
+    char *reply = NULL;
+    int response = client_versions(cInfo, filename, &reply);
+    switch(response){
+        case(PROTOCOL_ERROR):printf(DS_PROTOCOL_NOT_FOUND_MESSAGE); return;
+        case(UNEXPECTED_REPLY):printf(DS_UNEXPECTED_REPLY_MESSAGE); return;
+        case(VERSIONS_ERROR): printf(VERSIONS_ERROR_MESSAGE); return;
+        case(VERSIONS_SUCCESS): break;
+        case(VERSIONS_NO_PEERS): printf(VERSIONS_NO_PEERS_MESSAGE); return;
+        default: return; //net.c already reported the network failures
+    }
+
+    //strtok_r, since client_where's strtok would otherwise lose our place in the reply
+    char* rest;
+    strtok_r(reply, " ", &rest);
+    strtok_r(NULL, " ", &rest);
+    bool done = false;
+    while(!done){
+        char *UID = strtok_r(NULL, " \n", &rest);
+        char *Fsize = strtok_r(NULL, " \n", &rest);
+        char *label = strtok_r(NULL, " \n", &rest);
+        char *pubTime = strtok_r(NULL, " \n", &rest);
+        char *availability = strtok_r(NULL, " \n", &rest);
+        if (!is_valid_version_reply(UID, Fsize, label, pubTime, availability)) break;
+
+        if (strcmp(availability, AVAILABLE)) continue;
+        //Our own server cannot answer while this command blocks waiting for it
+        if (isLoggedIn(session) && strcmp(UID, session.UID) == 0) continue;
+
+        done = get_from_peer(cInfo, filename, UID);
+    }
+
+    if (!done) printf(GET_NO_PEER_MESSAGE);
+    free(reply);
 }

@@ -9,8 +9,16 @@
 //How many times requestUDP sends a request before giving up on a reply
 #define RECV_UDP_TRIES 3
 
-//Starting size of the buffer recvTCP grows as the reply arrives
+//Starting size of the buffer recvLineTCP grows as the reply arrives
 #define INITIAL_TCP_BUFFER_SIZE 8192
+
+//Longest value of each RGT header field, without the terminator
+#define HEADER_CODE_LENGTH 3
+#define HEADER_STATUS_LENGTH 3
+#define HEADER_FSIZE_LENGTH 8
+
+//Size of the blocks recvFileTCP moves from the socket to the file
+#define FILE_CHUNK_SIZE 8192
 
 #define UDP_CONNECT_ERROR -1
 #define TCP_CONNECT_ERROR -1
@@ -19,6 +27,8 @@
 #define RECV_TIMEOUT_ERROR -1
 #define RECV_UDP_ERROR -2
 #define RECV_TCP_ERROR -2
+#define READ_HEADER_ERROR -3
+#define FILE_WRITE_ERROR -4
 
 //Every function below reports its own failures to the user, so callers only
 //need to act on the returned code, not print anything about it
@@ -42,6 +52,12 @@ int sendTCP(int sockfd, const char* buf, size_t n);
 
 //Reads one \n terminated message into a heap buffer the CALLER MUST free.
 //Not suitable for binary data, which may contain \n before its end.
-int recvTCP(int sockfd, char** reply);
+int recvLineTCP(int sockfd, char** reply);
+
+//Reads the RGT header fields up to the file data, returning how many (1 ERR, 2 NOK, 3 OK) or an error code
+int readHeaderTCP(int sockfd, char* code, char* status, char* fsize);
+
+//Reads exactly fsize bytes into outFd as they arrive, returning fsize or an error code
+int recvFileTCP(int sockfd, int outFd, size_t fsize);
 
 #endif

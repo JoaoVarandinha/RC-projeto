@@ -21,6 +21,9 @@
 #define SEND_TCP_ERROR_MESSAGE "Unsuccessful TCP send. \n"
 #define RECV_TCP_ERROR_MESSAGE "Unsuccessful TCP receive. \n"
 #define ALLOCATION_ERROR_MESSAGE "Could not allocate memory for the reply. \n"
+#define PEER_TIMEOUT_MESSAGE "No data received from the peer. Transfer not completed.\n"
+#define PEER_CLOSED_MESSAGE "The peer closed the connection before sending the whole file.\n"
+#define FILE_WRITE_ERROR_MESSAGE "Could not write the received file to disk.\n"
 
 //LOGIN MESSAGES
 #define LOGIN_SUCCESS_MESSAGE "Successful login.\n"
@@ -59,6 +62,15 @@
 #define WHERE_SUCCESS_MESSAGE "User %s shares %s at %s, port %s.\n"
 #define WHERE_UNAVAILABLE_MESSAGE "That user is not currently sharing this file.\n"
 #define WHERE_ERROR_MESSAGE "Error in the where operation.\n"
+
+//GET MESSAGES
+#define GET_REQUEST_MESSAGE "Requesting %s from user %s at %s, port %s...\n"
+#define GET_SUCCESS_MESSAGE "File %s received from user %s (%zu bytes), stored at %s/%s.\n"
+#define GET_PEER_UNAVAILABLE_MESSAGE "User %s is not sharing this file right now.\n"
+#define GET_ERROR_MESSAGE "User %s reported an error in the get request.\n"
+#define GET_PEER_PROTOCOL_NOT_FOUND_MESSAGE "User %s did not recognise the get request.\n"
+#define GET_PEER_UNEXPECTED_REPLY_MESSAGE "Unexpected reply received from user %s.\n"
+#define GET_NO_PEER_MESSAGE "No available peer could send the file.\n"
 
 //SETUP (CLI ARGUMENT) MESSAGES
 #define PEERPORT_MISSING_MESSAGE "Peerport is necessary.\n"

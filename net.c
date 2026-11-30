@@ -113,8 +113,9 @@ int connectTCP(connection_info cInfo){
     struct timeval timeout;
     timeout.tv_sec = RECV_TIMEOUT;
     timeout.tv_usec = 0;
-    //Without the timeout an unresponsive DS would block the client forever
-    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == -1){
+    //Without the timeout an unresponsive DS/Peer would block the client
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == -1 ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) == -1){
         printf(SET_TIMEOUT_ERROR_MESSAGE);
         freeaddrinfo(tcpRes);
         close(fd);
@@ -150,7 +151,7 @@ int sendTCP(int fd, const char* buf, size_t n){
     return sent;
 }
 
-int recvTCP(int fd, char** reply){
+int recvLineTCP(int fd, char** reply){
     size_t capacity = INITIAL_TCP_BUFFER_SIZE;
     size_t total = 0;
 
@@ -173,7 +174,7 @@ int recvTCP(int fd, char** reply){
             }
             buf = grown;
         }
-
+        
         ssize_t bytesRead = read(fd, buf + total, capacity - 1 - total);
         if (bytesRead == 0) break; //DS closed before sending the terminator
         if (bytesRead == -1){
@@ -195,4 +196,72 @@ int recvTCP(int fd, char** reply){
     buf[total] = '\0';
     *reply = buf;
     return total;
+}
+
+int readHeaderTCP(int fd, char* code, char* status, char* fsize){
+    char* fields[] = {code, status, fsize};
+    size_t maxLen[] = {HEADER_CODE_LENGTH, HEADER_STATUS_LENGTH, HEADER_FSIZE_LENGTH};
+    int field = 0;
+    size_t len = 0;
+
+    while (1){
+        char c;
+        ssize_t bytesRead = read(fd, &c, 1);
+        if (bytesRead == 0) return READ_HEADER_ERROR; //peer closed mid-header
+        if (bytesRead == -1){
+            if (errno == EAGAIN || errno == EWOULDBLOCK){
+                printf(PEER_TIMEOUT_MESSAGE);
+                return RECV_TIMEOUT_ERROR;
+            }
+            printf(RECV_TCP_ERROR_MESSAGE);
+            return RECV_TCP_ERROR;
+        }
+
+        if (c == ' ' || c == '\n'){
+            fields[field][len] = '\0';
+            field++;
+            len = 0;
+            //NOK and ERR replies end in \n, an OK header ends at the space after Fsize
+            if (c == '\n' || field == 3) return field;
+            continue;
+        }
+
+        if (len == maxLen[field]) return READ_HEADER_ERROR; //field longer than the protocol allows
+        fields[field][len++] = c;
+    }
+}
+
+int recvFileTCP(int fd, int outFd, size_t fsize){
+    char buf[FILE_CHUNK_SIZE];
+    size_t remaining = fsize;
+
+    while (remaining > 0){
+        //Never asks for more than is left, so the \n after the data stays unread
+        size_t bytesToRead = remaining < sizeof(buf) ? remaining : sizeof(buf);
+        ssize_t bytesRead = read(fd, buf, bytesToRead);
+        if (bytesRead == 0){
+            printf(PEER_CLOSED_MESSAGE);
+            return RECV_TCP_ERROR;
+        }
+        if (bytesRead == -1){
+            if (errno == EAGAIN || errno == EWOULDBLOCK){
+                printf(PEER_TIMEOUT_MESSAGE);
+                return RECV_TIMEOUT_ERROR;
+            }
+            printf(RECV_TCP_ERROR_MESSAGE);
+            return RECV_TCP_ERROR;
+        }
+
+        size_t written = 0;
+        while (written < (size_t) bytesRead){
+            ssize_t w = write(outFd, buf + written, bytesRead - written);
+            if (w <= 0){
+                printf(FILE_WRITE_ERROR_MESSAGE);
+                return FILE_WRITE_ERROR;
+            }
+            written += w;
+        }
+        remaining -= bytesRead;
+    }
+    return fsize;
 }

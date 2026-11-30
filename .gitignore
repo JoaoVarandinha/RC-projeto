@@ -6,3 +6,4 @@ objects/
 /user
 /tests/test_api
 /tests/test_validation
+/tests/test_net

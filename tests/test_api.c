@@ -337,7 +337,7 @@ static int bind_mock_ds_tcp(char* portOut, size_t portOutLen){
 }
 
 //Runs one versions exchange. The mock DS closes the connection after replying,
-//which is what tells recvTCP the reply is complete. holdOpen makes it keep the
+//which is what tells recvLineTCP the reply is complete. holdOpen makes it keep the
 //connection open without answering, so the client hits its receive timeout.
 static int exchange_tcp(const char* reply, char* requestOut, size_t requestOutLen,
                         char** replyOut, int holdOpen){
@@ -433,6 +433,102 @@ static void test_versions(){
     free(reply);
 }
 
+#define GET_FILENAME "test_get.bin"
+
+//Runs one GET against a mock peer that sends replyLen bytes of reply and closes
+static int exchange_get(const char* reply, size_t replyLen, char* requestOut, size_t requestOutLen, size_t* fsize){
+    char port[8];
+    int listenSocket = bind_mock_ds_tcp(port, sizeof(port));
+
+    int requestPipe[2];
+    if (pipe(requestPipe) == -1){
+        printf("could not create pipe\n");
+        exit(1);
+    }
+
+    pid_t pid = fork();
+    if (pid == -1){
+        printf("could not fork mock peer\n");
+        exit(1);
+    }
+
+    if (pid == 0){
+        close(requestPipe[0]);
+        int conn = accept(listenSocket, NULL, NULL);
+        if (conn == -1) _exit(1);
+
+        char request[MAX_INSTRUCTION_LENGTH];
+        ssize_t n = read(conn, request, sizeof(request));
+        if (n > 0 && write(requestPipe[1], request, n) != n) _exit(1);
+        close(requestPipe[1]);
+
+        if (write(conn, reply, replyLen) != (ssize_t) replyLen) _exit(1);
+        close(conn);
+        _exit(0);
+    }
+
+    close(requestPipe[1]);
+
+    connection_info peer;
+    peer.peerport = TEST_PEERPORT;
+    peer.ip = "127.0.0.1";
+    peer.port = port;
+    int response = client_get(peer, GET_FILENAME, fsize);
+
+    if (requestOut != NULL){
+        ssize_t n = read(requestPipe[0], requestOut, requestOutLen - 1);
+        requestOut[n < 0 ? 0 : n] = '\0';
+    }
+
+    close(requestPipe[0]);
+    waitpid(pid, NULL, 0);
+    close(listenSocket);
+    return response;
+}
+
+static int file_exists(const char* name){
+    return access(name, F_OK) == 0;
+}
+
+static void test_get(){
+    printf("client_get\n");
+    size_t fsize = 0;
+    unlink(GET_FILENAME);
+
+    //Binary data with \0 and \n inside must be stored byte for byte
+    const char reply[] = "RGT OK 6 a\0b\nc\xff\n";
+    char request[MAX_INSTRUCTION_LENGTH];
+    check_int("RGT OK", exchange_get(reply, sizeof(reply) - 1, request, sizeof(request), &fsize), GET_SUCCESS);
+    check_str("GET", request, "GET " GET_FILENAME "\n");
+    check_int("size reported", fsize, 6);
+    FILE* f = fopen(GET_FILENAME, "rb");
+    char got[16] = {0};
+    size_t n = f ? fread(got, 1, sizeof(got), f) : 0;
+    if (f) fclose(f);
+    check_int("file stored byte for byte", n == 6 && memcmp(got, "a\0b\nc\xff", 6) == 0, 1);
+    check_int("no partial file left", file_exists(GET_FILENAME PARTIAL_FILE_SUFFIX), 0);
+
+    //Failures must leave the existing copy alone and no partial file behind
+    check_int("RGT NOK", exchange_get("RGT NOK\n", 8, NULL, 0, &fsize), GET_NOT_AVAILABLE);
+    check_int("RGT ERR", exchange_get("RGT ERR\n", 8, NULL, 0, &fsize), GET_ERROR);
+    check_int("ERR", exchange_get("ERR\n", 4, NULL, 0, &fsize), PROTOCOL_ERROR);
+    check_int("wrong prefix", exchange_get("RVR OK 3 abc\n", 13, NULL, 0, &fsize), UNEXPECTED_REPLY);
+    check_int("Fsize too big", exchange_get("RGT OK 99999999 x", 17, NULL, 0, &fsize), UNEXPECTED_REPLY);
+    check_int("OK without Fsize", exchange_get("RGT OK\n", 7, NULL, 0, &fsize), UNEXPECTED_REPLY);
+    check_int("peer closes early", exchange_get("RGT OK 10 abc", 13, NULL, 0, &fsize), REPLY_NOT_RECEIVED);
+    check_int("no partial file after failure", file_exists(GET_FILENAME PARTIAL_FILE_SUFFIX), 0);
+
+    f = fopen(GET_FILENAME, "rb");
+    n = f ? fread(got, 1, sizeof(got), f) : 0;
+    if (f) fclose(f);
+    check_int("earlier copy untouched", n == 6 && memcmp(got, "a\0b\nc\xff", 6) == 0, 1);
+
+    check_int("empty file", exchange_get("RGT OK 0 \n", 10, NULL, 0, &fsize), GET_SUCCESS);
+    check_int("empty size reported", fsize, 0);
+
+    unlink(GET_FILENAME);
+}
+
 //Silence from the DS must be reported as a timeout, not as a bad reply
 static void test_timeout(){
     printf("timeout (waits %d seconds)\n", RECV_TIMEOUT);
@@ -448,6 +544,7 @@ int main(){
     test_remove_file_replies();
     test_where_replies();
     test_versions();
+    test_get();
     test_malformed_replies();
     test_stale_reply();
     test_timeout();

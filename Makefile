@@ -8,10 +8,9 @@ SOURCES = client_main.c net.c ds_client.c parser.c commands.c validation.c
 OBJECTS = $(addprefix $(OBJDIR)/, $(SOURCES:.c=.o))
 HEADERS = net.h ds_client.h protocol.h client_main.h commands.h messages.h parser.h validation.h
 
-TESTS = tests/test_api tests/test_validation
+TESTS = tests/test_api tests/test_validation tests/test_net
 
-# make run uses the program's built-in DS address unless DSIP or DSPORT are given,
-# e.g. make run PEERPORT=58001 DSIP=127.0.0.1 DSPORT=58999
+# Override with e.g. make run PEERPORT=58001 DSIP=127.0.0.1 DSPORT=58999 (DS defaults to the program's own)
 PEERPORT ?= 58000
 
 all: $(TARGET)
@@ -35,9 +34,13 @@ tests/test_api: tests/test_api.c ds_client.c net.c validation.c $(HEADERS)
 tests/test_validation: tests/test_validation.c validation.c $(HEADERS)
 	$(CC) $(CFLAGS) -o $@ tests/test_validation.c validation.c
 
+tests/test_net: tests/test_net.c net.c $(HEADERS)
+	$(CC) $(CFLAGS) -o $@ tests/test_net.c net.c
+
 test: $(TESTS)
 	./tests/test_api
 	./tests/test_validation
+	./tests/test_net
 
 run: $(TARGET)
 	./$(TARGET) -m $(PEERPORT) $(if $(DSIP),-n $(DSIP)) $(if $(DSPORT),-p $(DSPORT))

@@ -183,6 +183,14 @@ bool is_valid_versions(char* filename){
     return true;
 }
 
+bool is_valid_get(char* filename){
+    if (!is_valid_filename(filename)){
+        printf(INVALID_FILENAME_MESSAGE);
+        return false;
+    }
+    return true;
+}
+
 bool is_valid_where(char* filename, char* UID){
     if (!is_valid_filename(filename)){
         printf(INVALID_FILENAME_MESSAGE);
