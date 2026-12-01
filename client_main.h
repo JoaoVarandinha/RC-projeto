@@ -15,6 +15,7 @@ struct {
     char* ip;
     char* port;
     int sockfd;
+    int listenfd;
 } typedef connection_info;
 
 struct {

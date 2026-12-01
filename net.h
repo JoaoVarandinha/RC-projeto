@@ -20,6 +20,9 @@
 //Size of the blocks recvFileTCP moves from the socket to the file
 #define FILE_CHUNK_SIZE 8192
 
+//Peer connections the kernel queues while the client is busy before refusing more
+#define LISTEN_BACKLOG 5
+
 #define UDP_CONNECT_ERROR -1
 #define TCP_CONNECT_ERROR -1
 #define SEND_UDP_ERROR -3
@@ -29,6 +32,10 @@
 #define RECV_TCP_ERROR -2
 #define READ_HEADER_ERROR -3
 #define FILE_WRITE_ERROR -4
+#define TCP_LISTEN_ERROR -1
+#define TCP_ACCEPT_ERROR -1
+#define READ_REQUEST_ERROR -3
+#define FILE_READ_ERROR -5
 
 //Every function below reports its own failures to the user, so callers only
 //need to act on the returned code, not print anything about it
@@ -45,6 +52,12 @@ int connectTCP(connection_info cInfo);
 
 void disconnectTCP(int sockfd);
 
+//Opens the socket that accepts peer connections on cInfo->peerport and stores it in cInfo->listenfd
+int listenTCP(connection_info *cInfo);
+
+//Accepts the pending connection on listenfd with the usual timeouts, returning it or TCP_ACCEPT_ERROR
+int acceptTCP(int listenfd);
+
 int requestUDP(int sockfd, const void* request, size_t requestLen, void* reply, size_t replyLen);
 
 //Writes all n bytes, looping because TCP may accept fewer than asked
@@ -59,5 +72,11 @@ int readHeaderTCP(int sockfd, char* code, char* status, char* fsize);
 
 //Reads exactly fsize bytes into outFd as they arrive, returning fsize or an error code
 int recvFileTCP(int sockfd, int outFd, size_t fsize);
+
+//Reads one request line of under size bytes into buf without its \n, returning its length or an error code
+int recvRequestTCP(int sockfd, char* buf, size_t size);
+
+//Sends exactly fsize bytes read from inFd, returning fsize or an error code
+int sendFileTCP(int sockfd, int inFd, size_t fsize);
 
 #endif

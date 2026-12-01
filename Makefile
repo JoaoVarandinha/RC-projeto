@@ -4,9 +4,9 @@ CFLAGS = -Wall -g
 TARGET = user
 OBJDIR = objects
 
-SOURCES = client_main.c net.c ds_client.c parser.c commands.c validation.c
+SOURCES = client_main.c net.c ds_client.c parser.c commands.c validation.c peer_server.c
 OBJECTS = $(addprefix $(OBJDIR)/, $(SOURCES:.c=.o))
-HEADERS = net.h ds_client.h protocol.h client_main.h commands.h messages.h parser.h validation.h
+HEADERS = net.h ds_client.h protocol.h client_main.h commands.h messages.h parser.h validation.h peer_server.h
 
 TESTS = tests/test_api tests/test_validation tests/test_net
 

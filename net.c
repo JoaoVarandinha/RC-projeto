@@ -90,6 +90,16 @@ int requestUDP(int fd, const void* request, size_t requestLen, void* reply, size
 }
 
 
+//Bounds every read, write and connect on fd to RECV_TIMEOUT seconds
+static int set_timeouts(int fd){
+    struct timeval timeout;
+    timeout.tv_sec = RECV_TIMEOUT;
+    timeout.tv_usec = 0;
+    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == -1 ||
+        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) == -1) return -1;
+    return 0;
+}
+
 int connectTCP(connection_info cInfo){
     struct addrinfo hints;
     memset(&hints, 0, sizeof(hints));
@@ -110,12 +120,8 @@ int connectTCP(connection_info cInfo){
         return TCP_CONNECT_ERROR;
     }
 
-    struct timeval timeout;
-    timeout.tv_sec = RECV_TIMEOUT;
-    timeout.tv_usec = 0;
     //Without the timeout an unresponsive DS/Peer would block the client
-    if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof(timeout)) == -1 ||
-        setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof(timeout)) == -1){
+    if (set_timeouts(fd) == -1){
         printf(SET_TIMEOUT_ERROR_MESSAGE);
         freeaddrinfo(tcpRes);
         close(fd);
@@ -136,6 +142,62 @@ int connectTCP(connection_info cInfo){
 
 void disconnectTCP(int fd){
     close(fd);
+}
+
+int listenTCP(connection_info *cInfo){
+    struct addrinfo hints;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_INET;       // IPv4
+    hints.ai_socktype = SOCK_STREAM; // TCP socket
+    hints.ai_flags = AI_PASSIVE;     // Any local interface
+
+    struct addrinfo *listenRes;
+    if (getaddrinfo(NULL, cInfo->peerport, &hints, &listenRes) != 0){
+        printf(LISTEN_ERROR_MESSAGE, cInfo->peerport);
+        return TCP_LISTEN_ERROR;
+    }
+
+    int fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (fd == -1){
+        printf(SOCKET_ERROR_MESSAGE);
+        freeaddrinfo(listenRes);
+        return TCP_LISTEN_ERROR;
+    }
+
+    //SO_REUSEADDR Lets a restarted client reuse peerport instead of waiting for the old connections to time out
+    int reuse = 1;
+    if (setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse)) == -1 ||
+        bind(fd, listenRes->ai_addr, listenRes->ai_addrlen) == -1){
+        printf(BIND_ERROR_MESSAGE, cInfo->peerport);
+        freeaddrinfo(listenRes);
+        close(fd);
+        return TCP_LISTEN_ERROR;
+    }
+    freeaddrinfo(listenRes);
+
+    if (listen(fd, LISTEN_BACKLOG) == -1){
+        printf(LISTEN_ERROR_MESSAGE, cInfo->peerport);
+        close(fd);
+        return TCP_LISTEN_ERROR;
+    }
+    cInfo->listenfd = fd;
+    return 0;
+}
+
+int acceptTCP(int listenfd){
+    int fd = accept(listenfd, NULL, NULL);
+    if (fd == -1){
+        printf(ACCEPT_ERROR_MESSAGE);
+        return TCP_ACCEPT_ERROR;
+    }
+
+    //Without the timeout a peer that connects and goes silent would hold its server process forever
+    if (set_timeouts(fd) == -1){
+        printf(SET_TIMEOUT_ERROR_MESSAGE);
+        close(fd);
+        return TCP_ACCEPT_ERROR;
+    }
+    return fd;
 }
 
 int sendTCP(int fd, const char* buf, size_t n){
@@ -261,6 +323,48 @@ int recvFileTCP(int fd, int outFd, size_t fsize){
             }
             written += w;
         }
+        remaining -= bytesRead;
+    }
+    return fsize;
+}
+
+int recvRequestTCP(int fd, char* buf, size_t size){
+    size_t len = 0;
+    while (1){
+        char c;
+        ssize_t bytesRead = read(fd, &c, 1);
+        if (bytesRead == 0) return RECV_TCP_ERROR; //Peer left without a request, nothing to report
+        if (bytesRead == -1){
+            if (errno == EAGAIN || errno == EWOULDBLOCK){
+                printf(PEER_REQUEST_TIMEOUT_MESSAGE);
+                return RECV_TIMEOUT_ERROR;
+            }
+            printf(RECV_TCP_ERROR_MESSAGE);
+            return RECV_TCP_ERROR;
+        }
+
+        if (c == '\n'){
+            buf[len] = '\0';
+            return len;
+        }
+        if (len == size - 1) return READ_REQUEST_ERROR; //Longer than any request we answer
+        buf[len++] = c;
+    }
+}
+
+int sendFileTCP(int fd, int inFd, size_t fsize){
+    char buf[FILE_CHUNK_SIZE];
+    size_t remaining = fsize;
+
+    while (remaining > 0){
+        size_t bytesToRead = remaining < sizeof(buf) ? remaining : sizeof(buf);
+        ssize_t bytesRead = read(inFd, buf, bytesToRead);
+        //0 means the file shrank after its size was sent, so the promised bytes cannot be delivered
+        if (bytesRead <= 0){
+            printf(FILE_READ_ERROR_MESSAGE);
+            return FILE_READ_ERROR;
+        }
+        if (sendTCP(fd, buf, bytesRead) == SEND_TCP_ERROR) return SEND_TCP_ERROR;
         remaining -= bytesRead;
     }
     return fsize;

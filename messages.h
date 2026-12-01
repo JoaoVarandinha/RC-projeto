@@ -24,6 +24,13 @@
 #define PEER_TIMEOUT_MESSAGE "No data received from the peer. Transfer not completed.\n"
 #define PEER_CLOSED_MESSAGE "The peer closed the connection before sending the whole file.\n"
 #define FILE_WRITE_ERROR_MESSAGE "Could not write the received file to disk.\n"
+#define BIND_ERROR_MESSAGE "Could not open port %s for peers, it may already be in use.\n"
+#define LISTEN_ERROR_MESSAGE "Could not listen for peers on port %s.\n"
+#define ACCEPT_ERROR_MESSAGE "Could not accept a connection from a peer.\n"
+#define SELECT_ERROR_MESSAGE "Could not wait for commands or peer connections.\n"
+#define FORK_ERROR_MESSAGE "Could not create a process to serve a peer.\n"
+#define PEER_REQUEST_TIMEOUT_MESSAGE "A peer connected but sent no request.\n"
+#define FILE_READ_ERROR_MESSAGE "Could not read the requested file from disk.\n"
 
 //LOGIN MESSAGES
 #define LOGIN_SUCCESS_MESSAGE "Successful login.\n"
