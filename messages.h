@@ -66,8 +66,6 @@
 #define VERSIONS_ERROR_MESSAGE "Error in the versions operation.\n"
 
 //WHERE MESSAGES
-#define WHERE_SUCCESS_MESSAGE "User %s shares %s at %s, port %s.\n"
-#define WHERE_UNAVAILABLE_MESSAGE "That user is not currently sharing this file.\n"
 #define WHERE_ERROR_MESSAGE "Error in the where operation.\n"
 
 //GET MESSAGES
