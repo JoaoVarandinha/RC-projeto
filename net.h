@@ -17,7 +17,7 @@
 #define HEADER_STATUS_LENGTH 3
 #define HEADER_FSIZE_LENGTH 8
 
-//Size of the blocks recvFileTCP moves from the socket to the file
+//Size of the blocks recvFileTCP and sendFileTCP move between a socket and a file
 #define FILE_CHUNK_SIZE 8192
 
 //Peer connections the kernel queues while the client is busy before refusing more
@@ -46,8 +46,7 @@ int connectUDP(connection_info *cInfo);
 
 void disconnectUDP(int sockfd);
 
-//Opens a TCP connection to the DS, which listens for TCP on the same port
-//number it uses for UDP. Returns the connected socket or TCP_CONNECT_ERROR.
+//Connects to cInfo.ip:cInfo.port, the DS or a peer, returning the socket or TCP_CONNECT_ERROR
 int connectTCP(connection_info cInfo);
 
 void disconnectTCP(int sockfd);
@@ -55,7 +54,7 @@ void disconnectTCP(int sockfd);
 //Opens the socket that accepts peer connections on cInfo->peerport and stores it in cInfo->listenfd
 int listenTCP(connection_info *cInfo);
 
-//Accepts the pending connection on listenfd with the usual timeouts, returning it or TCP_ACCEPT_ERROR
+//Accepts the pending connection on listenfd and sets its timeouts, returning it or TCP_ACCEPT_ERROR
 int acceptTCP(int listenfd);
 
 int requestUDP(int sockfd, const void* request, size_t requestLen, void* reply, size_t replyLen);

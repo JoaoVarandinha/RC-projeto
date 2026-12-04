@@ -6,6 +6,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <stdbool.h>
 #include <errno.h>
 #include <unistd.h>
@@ -16,7 +17,7 @@ connection_info setup_client(int argc, char* argv[]){
 
     connection_info cInfo;
     cInfo.peerport = NULL;
-    cInfo.ip = OUTSIDE_DSIP;
+    cInfo.ip = DEFAULT_DSIP;
     cInfo.port = DEFAULT_DSPORT;
 
     while ((opt = getopt(argc, argv, "m:n:p:")) != -1){
@@ -64,7 +65,7 @@ void read_commands(connection_info cInfo){
         FD_SET(cInfo.listenfd, &readfds);
 
         if (select(maxfd + 1, &readfds, NULL, NULL, NULL) == -1){
-            if (errno == EINTR) continue; //A signal such as SIGCHLD interrupted the wait, not an error
+            if (errno == EINTR) continue; //A signal interrupted the wait, not an error
             printf(SELECT_ERROR_MESSAGE);
             return;
         }
@@ -73,7 +74,14 @@ void read_commands(connection_info cInfo){
 
         if (FD_ISSET(STDIN_FILENO, &readfds)){
             if (fgets(buf, sizeof(buf), stdin) == NULL) break;
-            if (process_command(cInfo, buf) == EXIT_CODE) break;
+
+            //A line fgets could not fit would otherwise come back as a second command
+            if (strchr(buf, '\n') == NULL && strlen(buf) == sizeof(buf) - 1){
+                int c;
+                while ((c = getchar()) != '\n' && c != EOF);
+                printf(COMMAND_TOO_LONG_MESSAGE);
+            }
+            else if (process_command(cInfo, buf) == EXIT_CODE) break;
             printf("\nEnter command: ");
             fflush(stdout);
         }

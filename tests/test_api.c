@@ -1,15 +1,4 @@
-// Tests for the client_* protocol functions in ds_client.c.
-//
-// Each case binds a real UDP socket on loopback to act as the DS, points a
-// connection_info at it, and calls the real client_* function. That exercises
-// message construction, sendto, recvfrom and reply parsing end to end.
-//
-// The mock DS runs in a forked child: the socket is bound before the fork, so a
-// request sent by the parent is queued and waiting whenever the child gets
-// scheduled. No sleeps or retries needed.
-//
-// Build and run from the project root:
-//   gcc -Wall -o tests/test_api tests/test_api.c ds_client.c net.c && ./tests/test_api
+//Tests for the client_* functions in ds_client.c against a mock DS in a forked child on loopback
 
 #include "../ds_client.h"
 #include "../net.h"
@@ -66,8 +55,7 @@ static void check_str(const char* what, const char* got, const char* want){
     }
 }
 
-//Binds a UDP socket to an ephemeral loopback port and writes that port number
-//into portOut, so the client can be aimed at it.
+//Binds a UDP socket to a free loopback port and writes the port into portOut for the client
 static int bind_mock_ds(char* portOut, size_t portOutLen){
     int sockfd = socket(AF_INET, SOCK_DGRAM, 0);
     if (sockfd == -1){
@@ -114,9 +102,7 @@ static int call_command(command_kind kind, connection_info cInfo){
     return 0;
 }
 
-//Runs one request/reply exchange against the mock DS.
-//reply may be NULL, which makes the DS stay silent so the client times out.
-//requestOut, when given, receives the exact bytes the client sent.
+//Runs one exchange against the mock DS, silent if reply is NULL, copying the sent bytes to requestOut
 static int exchange(command_kind kind, const char* reply, char* requestOut, size_t requestOutLen){
     char port[8];
     int dsSocket = bind_mock_ds(port, sizeof(port));
@@ -336,9 +322,7 @@ static int bind_mock_ds_tcp(char* portOut, size_t portOutLen){
     return sockfd;
 }
 
-//Runs one versions exchange. The mock DS closes the connection after replying,
-//which is what tells recvLineTCP the reply is complete. holdOpen makes it keep the
-//connection open without answering, so the client hits its receive timeout.
+//Runs one versions exchange; the mock DS closes after replying, or with holdOpen stays silent until the client times out
 static int exchange_tcp(const char* reply, char* requestOut, size_t requestOutLen,
                         char** replyOut, int holdOpen){
     char port[8];

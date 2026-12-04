@@ -16,7 +16,6 @@ static void send_reply(int fd, const char* reply){
     sendTCP(fd, reply, strlen(reply));
 }
 
-//Answers one GET on fd
 static void serve_get(int fd){
     char request[MAX_INSTRUCTION_LENGTH];
     int len = recvRequestTCP(fd, request, sizeof(request));

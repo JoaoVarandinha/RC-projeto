@@ -334,7 +334,6 @@ int client_get(connection_info peer, char* filename, size_t* fsize){
     char request[MAX_INSTRUCTION_LENGTH];
     snprintf(request, sizeof(request), "%s %s\n", REQ_GET, filename);
 
-    //Single exit from here on, so the socket is closed once
     int status;
     if (sendTCP(fd, request, strlen(request)) == SEND_TCP_ERROR){
         status = REQUEST_NOT_SENT;

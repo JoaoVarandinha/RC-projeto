@@ -3,7 +3,6 @@
 
 #include <stddef.h>
 
-#define DEFAULT_HOSTNAME "tejo.tecnico.ulisboa.pt" //Delete if uneeded
 #define DEFAULT_DSIP "192.168.1.1"
 #define OUTSIDE_DSIP "193.136.138.142"
 #define DEFAULT_DSPORT "59000"

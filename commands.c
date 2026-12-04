@@ -196,8 +196,7 @@ void list_file(connection_info cInfo){
     token = strtok(NULL, " \n");        //OK
 
     while((token = strtok(NULL, " \n")) != NULL){
-
-        printf("\n%s\n", token);
+        printf("%s\n", token);
     }
 
     free(reply);
@@ -256,7 +255,7 @@ static bool get_from_peer(connection_info cInfo, char* filename, char* UID){
     switch(response){
         case(PROTOCOL_ERROR):printf(DS_PROTOCOL_NOT_FOUND_MESSAGE); return false;
         case(UNEXPECTED_REPLY):printf(DS_UNEXPECTED_REPLY_MESSAGE); return false;
-        case(WHERE_ERROR):printf(WHERE_ERROR_MESSAGE); return false;
+        case(WHERE_ERROR):printf(WHERE_ERROR_MESSAGE, UID); return false;
         case(WHERE_SUCCESS): break;
         case(WHERE_UNAVAILABLE):printf(GET_PEER_UNAVAILABLE_MESSAGE, UID); return false;
         default: return false; //net.c already reported the network failures
@@ -275,7 +274,7 @@ static bool get_from_peer(connection_info cInfo, char* filename, char* UID){
         case(GET_ERROR):printf(GET_ERROR_MESSAGE, UID); return false;
         case(GET_SUCCESS): break;
         case(GET_NOT_AVAILABLE):printf(GET_PEER_UNAVAILABLE_MESSAGE, UID); return false;
-        case(GET_FILE_ERROR): return true; //Already reported, and another peer would hit the same disk
+        case(GET_FILE_ERROR): return true; //Local disk failure, already reported, which another peer would not fix
         default: return false; //net.c already reported the network failures
     }
 

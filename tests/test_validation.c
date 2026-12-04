@@ -1,9 +1,4 @@
-// Unit tests for validation.c
-// Cases encode what the PROJECT SPEC requires, not what the code currently does,
-// so a failure means either the code or my reading of the spec is wrong.
-//
-// Build and run from the project root:
-//   gcc -Wall -o tests/test_validation tests/test_validation.c validation.c && ./tests/test_validation
+//Unit tests for validation.c, with cases taken from the spec rather than from the code
 
 #include "../validation.h"
 

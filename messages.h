@@ -9,18 +9,18 @@
 #define DS_UNEXPECTED_REPLY_MESSAGE "Unexpected reply received from the DS. Request not completed.\n"
 #define DS_TIMEOUT_MESSAGE "No reply received from the DS. Request not completed.\n"
 #define DS_TIMEOUT_RETRY_MESSAGE "No reply received from the DS. Retrying...\n"
-#define DS_PROTOCOL_NOT_FOUND_MESSAGE "No such protocol found in the DS\n"
+#define DS_PROTOCOL_NOT_FOUND_MESSAGE "No such protocol found in the DS.\n"
 
 //CONNECTION MESSAGES
 #define SOCKET_ERROR_MESSAGE "Could not create socket.\n"
 #define SET_TIMEOUT_ERROR_MESSAGE "Could not set the socket timeout.\n"
-#define UDP_CONNECT_ERROR_MESSAGE "UDP connection unsuccessful. \n"
-#define TCP_CONNECT_ERROR_MESSAGE "TCP connection unsuccessful. \n"
-#define SEND_UDP_ERROR_MESSAGE "Unsuccessful UDP send. \n"
-#define RECV_UDP_ERROR_MESSAGE "Unsuccessful UDP receive. \n"
-#define SEND_TCP_ERROR_MESSAGE "Unsuccessful TCP send. \n"
-#define RECV_TCP_ERROR_MESSAGE "Unsuccessful TCP receive. \n"
-#define ALLOCATION_ERROR_MESSAGE "Could not allocate memory for the reply. \n"
+#define UDP_CONNECT_ERROR_MESSAGE "UDP connection unsuccessful.\n"
+#define TCP_CONNECT_ERROR_MESSAGE "TCP connection unsuccessful.\n"
+#define SEND_UDP_ERROR_MESSAGE "Unsuccessful UDP send.\n"
+#define RECV_UDP_ERROR_MESSAGE "Unsuccessful UDP receive.\n"
+#define SEND_TCP_ERROR_MESSAGE "Unsuccessful TCP send.\n"
+#define RECV_TCP_ERROR_MESSAGE "Unsuccessful TCP receive.\n"
+#define ALLOCATION_ERROR_MESSAGE "Could not allocate memory for the reply.\n"
 #define PEER_TIMEOUT_MESSAGE "No data received from the peer. Transfer not completed.\n"
 #define PEER_CLOSED_MESSAGE "The peer closed the connection before sending the whole file.\n"
 #define FILE_WRITE_ERROR_MESSAGE "Could not write the received file to disk.\n"
@@ -44,7 +44,6 @@
 
 //UNREGISTER MESSAGES
 #define UNREGISTER_SUCCESS_MESSAGE "Successful unregister.\n"
-#define UNREGISTER_NOT_LOGGED_OUT_MESSAGE "Must logout first.\n"
 #define UNREGISTER_ERROR_MESSAGE "Error in the unregister operation.\n"
 
 //PUBLISH MESSAGES
@@ -66,7 +65,7 @@
 #define VERSIONS_ERROR_MESSAGE "Error in the versions operation.\n"
 
 //WHERE MESSAGES
-#define WHERE_ERROR_MESSAGE "Error in the where operation.\n"
+#define WHERE_ERROR_MESSAGE "The DS reported an error locating user %s.\n"
 
 //GET MESSAGES
 #define GET_REQUEST_MESSAGE "Requesting %s from user %s at %s, port %s...\n"
@@ -85,6 +84,7 @@
 
 //COMMAND MESSAGES
 #define UNKNOWN_COMMAND_MESSAGE "Unknown command: %s\n"
+#define COMMAND_TOO_LONG_MESSAGE "Command too long, ignored.\n"
 #define INVALID_UID_MESSAGE "Invalid UID: must be exactly 6 digits.\n"
 #define INVALID_PASSWORD_MESSAGE "Invalid password: must be exactly 8 alphanumeric characters.\n"
 #define INVALID_FILENAME_MESSAGE "Invalid filename: max 24 characters, letters, digits, - and _, plus a dot and a 3 character extension.\n"

@@ -4,8 +4,6 @@
 #include "client_main.h"
 #include <stdbool.h>
 
-#define allowedChars {'-','_','.'}
-
 bool isLoggedIn(user_info uInfo);
 
 bool is_valid_PORT(char* PORT);
